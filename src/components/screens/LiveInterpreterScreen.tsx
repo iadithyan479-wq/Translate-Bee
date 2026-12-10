@@ -913,9 +913,12 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
         {/* Voice-to-Text / Typed Translation Composer (Solid Surface) */}
         <form onSubmit={handleTypedSubmit} className="solid-card rounded-[28px] p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--text-secondary)]">
+            <label
+              htmlFor="typed-translation-input"
+              className="text-xs font-semibold text-[var(--text-secondary)]"
+            >
               Type to translate
-            </span>
+            </label>
             <div className="inline-flex items-center p-1 rounded-full solid-muted">
               <button
                 type="button"
@@ -944,6 +947,7 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
 
           <div className="flex items-center gap-2.5">
             <input
+              id="typed-translation-input"
               type="text"
               value={typedText}
               onChange={(e) => setTypedText(e.target.value)}

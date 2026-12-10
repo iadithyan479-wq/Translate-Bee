@@ -75,10 +75,27 @@ function getGeminiErrorMessage(err: unknown): string {
 
 async function startServer() {
   const app = express();
+
+  // Keep the API and hosted SPA from leaking implementation details or being
+  // embedded by an unexpected origin. This is intentionally dependency-free so
+  // the project remains easy to deploy on a small Node runtime.
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+    next();
+  });
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    res.json({
+      status: 'ok',
+      service: 'translate-bee',
+      environment: IS_PROD ? 'production' : 'development',
+      timestamp: new Date().toISOString(),
+    });
   });
 
   // ---------------------------------------------------------------------------

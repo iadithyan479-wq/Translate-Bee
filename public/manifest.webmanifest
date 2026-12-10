@@ -1,0 +1,11 @@
+{
+  "name": "Translate Bee — Live Travel Interpreter",
+  "short_name": "Translate Bee",
+  "description": "A calm, privacy-minded travel interpreter with live speech, offline phrasebooks, currency tools, and saved conversations.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#b45309",
+  "lang": "en",
+  "categories": ["travel", "translation", "utilities"]
+}
