@@ -1,0 +1,6 @@
+{
+  "name": "Translate Bee",
+  "description": "Live speech-to-speech travel interpreter with real-time captions, offline mode across 8 languages, emergency phrasebook, currency converter, and cloud-synced history.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

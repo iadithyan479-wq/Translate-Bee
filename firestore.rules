@@ -1,0 +1,311 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLangCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 16 && code.matches('^[a-zA-Z\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidBookmarkList(listVal) {
+      return listVal is list
+        && listVal.size() <= 50
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 64));
+    }
+
+    function isValidUserPreferences(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'colorMode',
+          'themePalette',
+          'reduceTransparency',
+          'reduceMotion',
+          'voicePreference',
+          'offlineMode',
+          'defaultSourceLang',
+          'defaultTargetLang',
+          'bookmarkedPhraseIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'colorMode',
+          'themePalette',
+          'reduceTransparency',
+          'reduceMotion',
+          'voicePreference',
+          'offlineMode',
+          'defaultSourceLang',
+          'defaultTargetLang',
+          'bookmarkedPhraseIds',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.colorMode is string
+        && data.colorMode in ['light', 'dark', 'system']
+        && data.themePalette is string
+        && data.themePalette in ['honey', 'cobalt', 'sage', 'graphite']
+        && data.reduceTransparency is bool
+        && data.reduceMotion is bool
+        && data.voicePreference is string
+        && data.voicePreference.size() >= 1
+        && data.voicePreference.size() <= 64
+        && data.voicePreference.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.offlineMode is bool
+        && isValidLangCode(data.defaultSourceLang)
+        && isValidLangCode(data.defaultTargetLang)
+        && isValidBookmarkList(data.bookmarkedPhraseIds)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'sourceLang',
+          'targetLang',
+          'mode',
+          'turnCount',
+          'previewText',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'sourceLang',
+          'targetLang',
+          'mode',
+          'turnCount',
+          'previewText',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && isValidLangCode(data.sourceLang)
+        && isValidLangCode(data.targetLang)
+        && data.mode is string
+        && data.mode in ['live', 'offline']
+        && data.turnCount is int
+        && data.turnCount >= 0
+        && data.turnCount <= 500
+        && data.previewText is string
+        && data.previewText.size() <= 320
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversationTurn(data, userId, conversationId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'conversationId',
+          'speaker',
+          'sourceLang',
+          'targetLang',
+          'sourceText',
+          'translatedText',
+          'mode',
+          'orderIndex',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'conversationId',
+          'speaker',
+          'sourceLang',
+          'targetLang',
+          'sourceText',
+          'translatedText',
+          'mode',
+          'orderIndex',
+          'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.conversationId is string
+        && data.conversationId == conversationId
+        && isValidId(data.conversationId)
+        && data.speaker is string
+        && data.speaker in ['A', 'B']
+        && isValidLangCode(data.sourceLang)
+        && isValidLangCode(data.targetLang)
+        && data.sourceText is string
+        && data.sourceText.size() >= 1
+        && data.sourceText.size() <= 2000
+        && data.translatedText is string
+        && data.translatedText.size() >= 1
+        && data.translatedText.size() <= 2000
+        && data.mode is string
+        && data.mode in ['live', 'offline', 'text']
+        && data.orderIndex is int
+        && data.orderIndex >= 0
+        && data.orderIndex <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection 1: /users/{userId} (UserPreferences)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserPreferences(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserPreferences(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'colorMode',
+            'themePalette',
+            'reduceTransparency',
+            'reduceMotion',
+            'voicePreference',
+            'offlineMode',
+            'defaultSourceLang',
+            'defaultTargetLang',
+            'bookmarkedPhraseIds',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // -----------------------------------------------------------------------
+      // Collection 2: /users/{userId}/conversations/{conversationId}
+      // -----------------------------------------------------------------------
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(conversationId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(conversationId)
+          && isValidConversation(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && getAfter(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(conversationId)
+          && isValidConversation(incoming(), userId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['turnCount', 'previewText', 'mode', 'updatedAt'])
+          )
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(conversationId)
+          && existing().ownerId == request.auth.uid;
+
+        // ---------------------------------------------------------------------
+        // Collection 3: /users/{userId}/conversations/{conversationId}/turns/{turnId}
+        // ---------------------------------------------------------------------
+        match /turns/{turnId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(turnId)
+            && existing().ownerId == request.auth.uid;
+
+          allow list: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(conversationId)
+            && resource.data.ownerId == request.auth.uid;
+
+          allow create: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(turnId)
+            && isValidConversationTurn(incoming(), userId, conversationId)
+            && incoming().createdAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId))
+            && getAfter(/databases/$(database)/documents/users/$(userId)/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+
+          allow update: if false;
+
+          allow delete: if isVerifiedOwner(userId)
+            && isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(turnId)
+            && existing().ownerId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

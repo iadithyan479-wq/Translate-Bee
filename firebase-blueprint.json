@@ -1,0 +1,239 @@
+{
+  "entities": {
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Per-user visual theme, accessibility settings, voice selection, default language pair, and pinned phrasebook IDs synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "colorMode": {
+          "type": "string",
+          "enum": ["light", "dark", "system"],
+          "description": "Active display appearance mode."
+        },
+        "themePalette": {
+          "type": "string",
+          "enum": ["honey", "cobalt", "sage", "graphite"],
+          "description": "Selected customizable color theme."
+        },
+        "reduceTransparency": {
+          "type": "boolean",
+          "description": "Accessibility flag replacing translucent glass with high-contrast solid surfaces."
+        },
+        "reduceMotion": {
+          "type": "boolean",
+          "description": "Accessibility flag disabling spring bounce and scroll-shrink motion."
+        },
+        "voicePreference": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Selected voice mode: mirror or a preset Gemini voice name."
+        },
+        "offlineMode": {
+          "type": "boolean",
+          "description": "Whether offline travel mode is manually enabled."
+        },
+        "defaultSourceLang": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z\\-]+$",
+          "description": "Default primary speaker BCP-47 language code."
+        },
+        "defaultTargetLang": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z\\-]+$",
+          "description": "Default conversation partner BCP-47 language code."
+        },
+        "bookmarkedPhraseIds": {
+          "type": "array",
+          "description": "Bounded list (max 50) of bookmarked emergency phrase IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "colorMode",
+        "themePalette",
+        "reduceTransparency",
+        "reduceMotion",
+        "voicePreference",
+        "offlineMode",
+        "defaultSourceLang",
+        "defaultTargetLang",
+        "bookmarkedPhraseIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Saved bilingual travel conversation metadata owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the conversation owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Human-readable conversation label."
+        },
+        "sourceLang": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z\\-]+$",
+          "description": "Speaker A language code."
+        },
+        "targetLang": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z\\-]+$",
+          "description": "Speaker B language code."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["live", "offline"],
+          "description": "Primary mode used during the conversation."
+        },
+        "turnCount": {
+          "type": "integer",
+          "description": "Number of spoken or typed turns in this conversation (0..500)."
+        },
+        "previewText": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Short excerpt of the latest translated turn."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the conversation was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the conversation was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "sourceLang",
+        "targetLang",
+        "mode",
+        "turnCount",
+        "previewText",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConversationTurn": {
+      "title": "ConversationTurn",
+      "description": "Individual translated utterance inside a user conversation subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "conversationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent conversation document ID."
+        },
+        "speaker": {
+          "type": "string",
+          "enum": ["A", "B"],
+          "description": "Which speaker initiated the utterance."
+        },
+        "sourceLang": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z\\-]+$",
+          "description": "Language spoken or entered."
+        },
+        "targetLang": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z\\-]+$",
+          "description": "Target translated language."
+        },
+        "sourceText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Original transcript or typed input."
+        },
+        "translatedText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Translated caption text."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["live", "offline", "text"],
+          "description": "Translation source engine used."
+        },
+        "orderIndex": {
+          "type": "integer",
+          "description": "Sequential zero-based turn index (0..500)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the turn was stored."
+        }
+      },
+      "required": [
+        "ownerId",
+        "conversationId",
+        "speaker",
+        "sourceLang",
+        "targetLang",
+        "sourceText",
+        "translatedText",
+        "mode",
+        "orderIndex",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Owner-only preferences and bookmarked phrase IDs (no PII)."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Owner-only saved bilingual travel conversations."
+    },
+    "/users/{userId}/conversations/{conversationId}/turns/{turnId}": {
+      "schema": { "$ref": "#/entities/ConversationTurn" },
+      "description": "Owner-only ordered turns belonging to a saved conversation."
+    }
+  }
+}
