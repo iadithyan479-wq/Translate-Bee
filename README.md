@@ -29,6 +29,32 @@ npm run dev
 
 The development server runs at `http://localhost:3000` by default. Add `GEMINI_API_KEY` to `.env` to enable live translation, speech synthesis, and the live interpreter bridge. Firebase values are read from the existing project configuration files.
 
+### Windows installation
+
+On Windows, run the included installer from Command Prompt or PowerShell:
+
+```cmd
+install-windows.cmd
+```
+
+The installer checks that Node.js and npm are available, creates `.env` from `.env.example` without overwriting an existing `.env`, and installs the project dependencies. Add your `GEMINI_API_KEY` to `.env`, then start the development server:
+
+```cmd
+npm run dev
+```
+
+Node.js 24.12.0 or newer is required.
+
+### Android APK
+
+The project includes a Capacitor Android wrapper. GitHub Actions builds a debug APK whenever a `v*` tag is pushed, or when the workflow is started manually from the **Actions** tab. The APK is available as the `translate-bee-android-debug` workflow artifact.
+
+To build locally on a machine with Android Studio and the Android SDK installed:
+
+```bash
+npm run android:build
+```
+
 ## Production validation
 
 ```bash
