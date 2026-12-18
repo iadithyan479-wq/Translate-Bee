@@ -1,4 +1,5 @@
 import { getLanguageByCode } from '../data/languages';
+import { apiUrl } from './api';
 
 /**
  * Downsamples Float32 audio buffer to 16kHz Int16 little-endian PCM and encodes to Base64.
@@ -154,7 +155,7 @@ export async function speakTranslatedText(options: {
   if (canUseOnline) {
     try {
       const voiceName = voicePreference === 'mirror' ? 'Kore' : voicePreference;
-      const res = await fetch('/api/tts', {
+      const res = await fetch(apiUrl('/api/tts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

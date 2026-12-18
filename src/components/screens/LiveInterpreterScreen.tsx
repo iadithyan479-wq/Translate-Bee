@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   ArrowLeftRight,
   BookmarkCheck,
@@ -22,6 +23,7 @@ import {
   speakTranslatedText,
   stopActiveSpeech,
 } from '../../utils/audioEngine';
+import { apiUrl, hasConfiguredOnlineApi } from '../../utils/api';
 import { GlassButton } from '../glass/GlassButton';
 import { GlassSurface } from '../glass/GlassSurface';
 
@@ -75,6 +77,7 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
   const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
   const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [microphonePermission, setMicrophonePermission] = useState<PermissionState>('prompt');
 
   // Refs for real-time audio callbacks (prevents stale closures)
   const wsRef = useRef<WebSocket | null>(null);
@@ -89,6 +92,49 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
   const inputDraftRef = useRef('');
   const outputDraftRef = useRef('');
   const streamEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let permissionStatus: PermissionStatus | null = null;
+    let cancelled = false;
+
+    const loadMicrophonePermission = async () => {
+      try {
+        if (!navigator.permissions?.query) return;
+        permissionStatus = await navigator.permissions.query({
+          name: 'microphone' as PermissionName,
+        });
+        if (!cancelled) setMicrophonePermission(permissionStatus.state);
+        permissionStatus.onchange = () => {
+          if (!cancelled && permissionStatus) setMicrophonePermission(permissionStatus.state);
+        };
+      } catch {
+        // Some Android WebViews do not expose microphone permission state.
+      }
+    };
+
+    void loadMicrophonePermission();
+    return () => {
+      cancelled = true;
+      if (permissionStatus) permissionStatus.onchange = null;
+    };
+  }, []);
+
+  const requestMicrophonePermission = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setLiveError('This device does not provide microphone access. You can still use typed or offline translation.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      setMicrophonePermission('granted');
+      showToast('Microphone enabled. Speaker output is ready on this device.');
+    } catch {
+      setMicrophonePermission('denied');
+      setLiveError('Microphone permission is required for live voice translation. Allow it in app settings or use Offline Mode.');
+    }
+  }, [showToast]);
 
   useEffect(() => {
     srcLangRef.current = sourceLang;
@@ -229,7 +275,11 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
           return;
         }
 
-        const res = await fetch('/api/translate', {
+        if (!hasConfiguredOnlineApi() && Capacitor.isNativePlatform()) {
+          throw new Error('Online translation is not configured for this Android build. Use Offline Mode or rebuild with VITE_API_BASE_URL.');
+        }
+
+        const res = await fetch(apiUrl('/api/translate'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -269,6 +319,26 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
           });
         }
       } catch (err) {
+        if (!effectiveOffline) {
+          const offlineResult = translateOffline(cleaned, fromCode, toCode);
+          if (offlineResult.matched !== 'unavailable') {
+            const fallbackTurn: ConversationTurn = {
+              id: `turn_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              speaker,
+              sourceLang: fromCode,
+              targetLang: toCode,
+              sourceText: cleaned,
+              translatedText: offlineResult.translatedText,
+              phonetic: offlineResult.phonetic,
+              mode: 'offline',
+              timestamp: Date.now(),
+              orderIndex: turns.length,
+            };
+            setTurns((prev) => [...prev, { ...fallbackTurn, orderIndex: prev.length }]);
+            showToast('Online service unavailable — used Offline Mode');
+            return;
+          }
+        }
         const msg = err instanceof Error ? err.message : 'Translation failed.';
         setLiveError(msg);
       } finally {
@@ -381,7 +451,12 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
         streamRef.current = stream;
 
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const wsUrl = `${protocol}//${window.location.host}/ws/live-translate?targetLang=${encodeURIComponent(
+        if (!hasConfiguredOnlineApi() && Capacitor.isNativePlatform()) {
+          throw new Error('Online live translation is not configured for this Android build. Use Offline Mode or rebuild with VITE_API_BASE_URL.');
+        }
+        const apiBase = new URL(apiUrl('/'), window.location.href);
+        const wsProtocol = apiBase.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${wsProtocol}//${apiBase.host}${apiBase.pathname.replace(/\/$/, '')}/ws/live-translate?targetLang=${encodeURIComponent(
           targetCode
         )}&voice=${encodeURIComponent(preferences.voicePreference)}`;
 
@@ -860,6 +935,23 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
 
           {/* Dual Floating Liquid Glass Microphone Dock */}
           <div className="pt-2">
+            {microphonePermission !== 'granted' && (
+              <div className="mb-3 rounded-2xl bg-[var(--accent-soft)]/70 border border-[var(--accent-primary)]/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-[var(--text-secondary)]">
+                  <p className="font-semibold text-[var(--text-primary)]">Microphone access</p>
+                  <p className="mt-0.5">
+                    Allow microphone access for live voice translation. Speaker playback uses your device audio and needs no separate Android permission.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void requestMicrophonePermission()}
+                  className="min-h-[42px] px-4 rounded-full bg-[var(--accent-primary)] text-[var(--accent-on-primary)] text-xs font-semibold cursor-pointer shrink-0"
+                >
+                  {microphonePermission === 'denied' ? 'Try Microphone Again' : 'Enable Microphone'}
+                </button>
+              </div>
+            )}
             <GlassSurface shape="card" className="p-3 sm:p-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <GlassButton

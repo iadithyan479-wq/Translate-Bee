@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, RefreshCw, Users } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { CURRENCIES, DEFAULT_RATES_MAP } from '../../data/currencies';
+import { apiUrl } from '../../utils/api';
 import { GlassButton } from '../glass/GlassButton';
 
 const RATES_STORAGE_KEY = 'translate_bee_rates_v1';
@@ -53,7 +54,7 @@ export const CurrencyScreen: React.FC = () => {
       }
       setIsRefreshing(true);
       try {
-        const res = await fetch('/api/rates');
+        const res = await fetch(apiUrl('/api/rates'));
         if (!res.ok) throw new Error('Rates unavailable');
         const data = (await res.json()) as {
           rates?: Record<string, number>;

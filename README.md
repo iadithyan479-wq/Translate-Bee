@@ -29,6 +29,8 @@ npm run dev
 
 The development server runs at `http://localhost:3000` by default. Add `GEMINI_API_KEY` to `.env` to enable live translation, speech synthesis, and the live interpreter bridge. Firebase values are read from the existing project configuration files.
 
+Translate Bee automatically switches to offline behavior when the device loses connectivity. Offline mode uses bundled phrase packs, browser/on-device speech recognition, device speech synthesis, cached exchange rates, and local history. You can also force Offline Travel Mode from Settings.
+
 ### Windows installation
 
 On Windows, run the included installer from Command Prompt or PowerShell:
@@ -44,6 +46,12 @@ npm run dev
 ```
 
 Node.js 24.12.0 or newer is required.
+
+### Online Android builds
+
+Android builds need the public HTTPS URL of the deployed Translate Bee server for online Gemini, TTS, currency-rate, and WebSocket features. Set `VITE_API_BASE_URL` in `.env` before building locally, or create a repository variable named `VITE_API_BASE_URL` for the GitHub Actions workflow. If it is not configured, the APK still supports offline features and shows a clear fallback message for online-only features.
+
+The first time a user taps a microphone, Android asks for microphone access. The app requests `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, and `INTERNET` permissions. Speaker playback uses the device audio output and does not require a separate speaker permission. Users can deny microphone access and continue using typed translation and Offline Mode.
 
 ### Android APK
 
