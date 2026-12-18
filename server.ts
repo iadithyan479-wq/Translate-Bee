@@ -194,14 +194,14 @@ async function startServer() {
         },
       });
 
-      const base64Audio =
-        response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      const inlineAudio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      const base64Audio = inlineAudio?.data;
       if (!base64Audio) {
         return res.status(502).json({ error: 'Voice synthesis returned empty audio.' });
       }
       return res.json({
         audioBase64: base64Audio,
-        mimeType: 'audio/wav',
+        mimeType: inlineAudio?.mimeType || 'audio/L16;rate=24000',
       });
     } catch (err) {
       const message = getGeminiErrorMessage(err);

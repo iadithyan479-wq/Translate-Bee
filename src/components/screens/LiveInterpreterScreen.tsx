@@ -437,6 +437,10 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
       setLiveInputDraft('');
       setLiveOutputDraft('');
 
+      const player = new Pcm24Player();
+      playerRef.current = player;
+      await player.resume();
+
       const targetCode = speaker === 'A' ? targetLang : sourceLang;
 
       try {
@@ -462,9 +466,6 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
 
         const ws = new WebSocket(wsUrl);
         wsRef.current = ws;
-
-        const player = new Pcm24Player();
-        playerRef.current = player;
 
         ws.onopen = () => {
           const AudioCtx =

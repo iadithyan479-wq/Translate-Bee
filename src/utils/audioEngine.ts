@@ -74,6 +74,11 @@ export class Pcm24Player {
     return this.ctx;
   }
 
+  async resume(): Promise<void> {
+    const ctx = this.ensureContext();
+    if (ctx.state === 'suspended') await ctx.resume();
+  }
+
   enqueue(base64Pcm: string): void {
     const ctx = this.ensureContext();
     const samples = pcm24Base64ToFloat32(base64Pcm);
@@ -125,6 +130,40 @@ export class Pcm24Player {
 
 let activeAudioElement: HTMLAudioElement | null = null;
 
+function pcm16Base64ToWavDataUrl(base64: string, sampleRate = 24000): string {
+  const binary = atob(base64);
+  const pcm = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) pcm[i] = binary.charCodeAt(i);
+
+  const wav = new ArrayBuffer(44 + pcm.length);
+  const view = new DataView(wav);
+  const writeAscii = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+  };
+
+  writeAscii(0, 'RIFF');
+  view.setUint32(4, 36 + pcm.length, true);
+  writeAscii(8, 'WAVE');
+  writeAscii(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, 'data');
+  view.setUint32(40, pcm.length, true);
+  new Uint8Array(wav, 44).set(pcm);
+
+  let binaryWav = '';
+  const bytes = new Uint8Array(wav);
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binaryWav += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return `data:audio/wav;base64,${btoa(binaryWav)}`;
+}
+
 export function stopActiveSpeech(): void {
   if (activeAudioElement) {
     activeAudioElement.pause();
@@ -167,7 +206,12 @@ export async function speakTranslatedText(options: {
       if (res.ok) {
         const data = (await res.json()) as { audioBase64?: string; mimeType?: string };
         if (data.audioBase64) {
-          const audio = new Audio(`data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`);
+          const mimeType = data.mimeType || 'audio/L16;rate=24000';
+          const source = /^audio\/(?:l16|pcm)/i.test(mimeType)
+            ? pcm16Base64ToWavDataUrl(data.audioBase64)
+            : `data:${mimeType};base64,${data.audioBase64}`;
+          const audio = new Audio(source);
+          audio.preload = 'auto';
           activeAudioElement = audio;
           await audio.play();
           return 'neural';
