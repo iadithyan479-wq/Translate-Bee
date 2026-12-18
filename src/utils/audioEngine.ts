@@ -1,5 +1,7 @@
 import { getLanguageByCode } from '../data/languages';
 import { apiUrl } from './api';
+import { Capacitor } from '@capacitor/core';
+import { QueueStrategy, TextToSpeech } from '@capacitor-community/text-to-speech';
 
 /**
  * Downsamples Float32 audio buffer to 16kHz Int16 little-endian PCM and encodes to Base64.
@@ -172,6 +174,9 @@ export function stopActiveSpeech(): void {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
+  if (Capacitor.isNativePlatform()) {
+    void TextToSpeech.stop().catch(() => undefined);
+  }
 }
 
 /**
@@ -189,6 +194,24 @@ export async function speakTranslatedText(options: {
 
   stopActiveSpeech();
   const lang = getLanguageByCode(langCode);
+
+  // Android's native TTS is more reliable than WebView speech/audio APIs and
+  // sends audio through the normal device media output.
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await TextToSpeech.speak({
+        text,
+        lang: lang.bcp47,
+        rate: 0.96,
+        pitch: 1,
+        volume: 1,
+        queueStrategy: QueueStrategy.Flush,
+      });
+      return 'device';
+    } catch {
+      // Continue to the browser/WebView fallback below.
+    }
+  }
 
   const canUseOnline = !offlineMode && (typeof navigator === 'undefined' || navigator.onLine);
   if (canUseOnline) {

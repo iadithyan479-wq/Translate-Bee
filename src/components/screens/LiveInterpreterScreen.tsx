@@ -515,10 +515,21 @@ export const LiveInterpreterScreen: React.FC<LiveInterpreterScreenProps> = ({
               outputDraftRef.current += msg.text;
               setLiveOutputDraft(outputDraftRef.current);
             } else if (msg.type === 'audio' && msg.data) {
-              playerRef.current?.enqueue(msg.data);
+              if (!Capacitor.isNativePlatform()) {
+                playerRef.current?.enqueue(msg.data);
+              }
             } else if (msg.type === 'interrupted') {
               playerRef.current?.interrupt();
             } else if (msg.type === 'turnComplete') {
+              const spokenOutput = outputDraftRef.current.trim();
+              if (Capacitor.isNativePlatform() && spokenOutput) {
+                void speakTranslatedText({
+                  text: spokenOutput,
+                  langCode: activeSpeakerRef.current === 'A' ? tgtLangRef.current : srcLangRef.current,
+                  voicePreference: preferences.voicePreference,
+                  offlineMode: true,
+                });
+              }
               commitLiveTurn(inputDraftRef.current, outputDraftRef.current);
             } else if (msg.type === 'error') {
               setLiveError(msg.message || 'Live interpreter encountered a connection issue.');
